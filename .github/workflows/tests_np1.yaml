@@ -1,0 +1,42 @@
+name: Run Tests (numpy 1.26)
+
+on:
+  # Allow manually running from Github UI or API.
+  workflow_dispatch:
+  push:
+    branches: [main]
+  # to re-run status checks, mark as draft then ready_for_review
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.11', '3.12']
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        # constrain numpy to the oldest supported release; recent opencv releases require
+        # numpy>=2, so opencv is capped as well
+        run: |
+          printf 'numpy==1.26.4\nopencv-python-headless<4.12\n' > constraints.txt
+          python -m pip install --upgrade pip
+          PIP_CONSTRAINT=constraints.txt pip install -e ".[dev]"
+
+      - name: Check numpy version
+        run: |
+          python -c "import numpy; assert numpy.__version__.startswith('1.26'), numpy.__version__"
+
+      - name: Run tests
+        run: |
+          pytest
